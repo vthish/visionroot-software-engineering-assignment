@@ -27,7 +27,7 @@ const categories = ["Technical", "Account", "Billing", "Other"];
 const priorities = ["LOW", "MEDIUM", "HIGH"];
 const statuses = ["PENDING", "IN_PROGRESS", "RESOLVED", "CANCELLED"];
 const pretty = (value: string) =>
-  value[0] + value.slice(1).toLowerCase().replace("_", " ");
+  value[0].toUpperCase() + value.slice(1).toLowerCase().replace("_", " ");
 const date = (s: string) =>
   new Date(s).toLocaleDateString("en-US", {
     month: "short",
@@ -61,6 +61,13 @@ export function Desk({ admin }: { admin: boolean }) {
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const filters = useRef<HTMLDetailsElement>(null);
+  function closeFilters() {
+    if (filters.current) {
+      filters.current.open = false;
+      filters.current.querySelector("summary")?.focus();
+    }
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let active = true;
@@ -169,7 +176,16 @@ export function Desk({ admin }: { admin: boolean }) {
               onChange={(e) => filter("search", e.target.value)}
             />
           </label>
-          <details>
+          <details
+            ref={filters}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeFilters();
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                e.currentTarget.open = false;
+            }}
+          >
             <summary>
               <SlidersHorizontal />
               Filters{" "}
@@ -205,6 +221,7 @@ export function Desk({ admin }: { admin: boolean }) {
                     order: "desc",
                   });
                   setPage(1);
+                  closeFilters();
                 }}
               >
                 Clear all
