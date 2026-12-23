@@ -14,6 +14,15 @@ function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
+    const expired = () => {
+      setAccounts(false);
+      setUser(null);
+      setError("Session ended. Sign in again.");
+    };
+    window.addEventListener("expired", expired);
+    return () => window.removeEventListener("expired", expired);
+  }, []);
+  useEffect(() => {
     api<User>("/auth/me")
       .then(setUser)
       .catch((e) => {
@@ -75,7 +84,10 @@ function App() {
               </button>
             </nav>
           )}
-          <span>{user.name}</span>
+          <span className="profile">
+            <b>{user.name.charAt(0).toUpperCase()}</b>
+            {user.name}
+          </span>
           <button
             type="button"
             onClick={async () => {
@@ -83,6 +95,7 @@ function App() {
                 await api("/auth/logout", "POST");
                 setAccounts(false);
                 setUser(null);
+                setError("");
               } catch (e) {
                 setError((e as Error).message);
               }
