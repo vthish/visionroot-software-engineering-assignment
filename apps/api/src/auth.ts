@@ -65,25 +65,24 @@ auth.post("/login", async (req, res) => {
     throw new Problem(401, "Invalid email or password");
   const value = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + 8 * 3600000);
-  const profile = await db.$transaction(
-    async (tx) => {
-      const account = await tx.user.findUnique({
-        where: { id: user.id },
-        select: identity,
-      });
-      if (!account?.active) throw new Problem(401, "Account unavailable");
-      await tx.session.deleteMany({
-        where: {
-          OR: [{ digest: sessionKey(req) }, { expiresAt: { lte: new Date() } }],
-        },
-      });
-      await tx.session.create({
-        data: { digest: digest(value), userId: user.id, expiresAt },
-      });
-      return account;
-    },
-    { isolationLevel: "Serializable" },
-  );
+  const profile = await db.$transaction(async (tx) => {
+    // Serialize session creation with account deactivation on this user row.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const account = await tx.user.findUnique({
+      where: { id: user.id },
+      select: identity,
+    });
+    if (!account?.active) throw new Problem(401, "Account unavailable");
+    await tx.session.deleteMany({
+      where: {
+        OR: [{ digest: sessionKey(req) }, { expiresAt: { lte: new Date() } }],
+      },
+    });
+    await tx.session.create({
+      data: { digest: digest(value), userId: user.id, expiresAt },
+    });
+    return account;
+  });
   res.cookie("vr", value, { ...options, expires: expiresAt }).json(profile);
 });
 auth.get("/me", protect, (_, res) => res.json(res.locals.user));

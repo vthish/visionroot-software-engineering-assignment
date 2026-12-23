@@ -1,7 +1,6 @@
-import { config } from "dotenv";
 import { defineConfig } from "prisma/config";
-config({ path: "../../.env", quiet: true });
+import { connectionString } from "./src/config.js";
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  datasource: { url: process.env.DATABASE_URL },
+  datasource: { url: connectionString },
 });

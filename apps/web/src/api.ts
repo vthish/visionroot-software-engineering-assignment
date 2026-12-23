@@ -22,10 +22,18 @@ export async function api<T>(
   });
   const body =
     response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok)
+  if (!response.ok) {
+    if (response.status === 401 && !["/auth/login", "/auth/me"].includes(path))
+      window.dispatchEvent(new Event("expired"));
+    const fields = Object.entries(body?.fieldErrors ?? {})
+      .map(([key, errors]) => [key, errors].join(": "))
+      .join(" · ");
     throw Object.assign(
-      new Error(body?.message || "Service unavailable. Please retry."),
+      new Error(
+        fields || body?.message || "Service unavailable. Please retry.",
+      ),
       { code: response.status },
     );
+  }
   return body;
 }

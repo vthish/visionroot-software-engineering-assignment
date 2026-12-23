@@ -89,6 +89,7 @@ async function actor(admin = false) {
     .send(credentials)
     .expect(200);
   return {
+    credentials,
     id: body.id,
     h: { ...headers, Cookie: result.headers["set-cookie"][0].split(";")[0] },
   };
@@ -133,6 +134,18 @@ it("scopes reads, validates writes and serializes edits against cancellation", a
       .set(actor.h)
       .set("If-Match", String(v))
       .send({ status: "CANCELLED" });
+  await http
+    .patch(url)
+    .set(a.h)
+    .set("If-Match", "1")
+    .send({ status: "RESOLVED" })
+    .expect(400);
+  await http
+    .patch(`${url}/status`)
+    .set(a.h)
+    .set("If-Match", "1")
+    .send({ status: "IN_PROGRESS" })
+    .expect(403);
   await edit(b).expect(404);
   await cancel(b).expect(404);
   await edit(a).expect(200);
@@ -167,17 +180,14 @@ it("protects administration, searches across fields, orders ties and revokes acc
     })),
   });
   const list = (page: number) =>
-    http
-      .get(base)
-      .set(admin.h)
-      .query({
-        search,
-        status: "PENDING",
-        priority: "HIGH",
-        category: "Technical",
-        page,
-        limit: 1,
-      });
+    http.get(base).set(admin.h).query({
+      search,
+      status: "PENDING",
+      priority: "HIGH",
+      category: "Technical",
+      page,
+      limit: 1,
+    });
   const first = (await list(1)).body;
   expect(first.total).toBe(2);
   const id = first.items[0].id;
@@ -196,6 +206,11 @@ it("protects administration, searches across fields, orders ties and revokes acc
   await change("IN_PROGRESS", 1).expect(200);
   await change("RESOLVED", 2).expect(200);
   await toggle(a.id, false).expect(200);
+  await http
+    .post("/api/auth/login")
+    .set(headers)
+    .send(a.credentials)
+    .expect(401);
   await http.get(base).set(a.h).expect(401);
   await toggle(a.id, true).expect(200);
   await http.get(base).set(a.h).expect(401);
