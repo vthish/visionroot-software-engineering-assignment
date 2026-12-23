@@ -1,3 +1,4 @@
+import { Accounts } from "./Accounts";
 import { Desk } from "./Desk";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -6,6 +7,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import { api, type User } from "./api";
 function App() {
+  const [accounts, setAccounts] = useState(false);
   const [user, setUser] = useState<User | null>();
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,12 +57,31 @@ function App() {
       <>
         <header>
           {logo}
+          {user.role === "ADMIN" && (
+            <nav>
+              <button
+                type="button"
+                aria-pressed={!accounts}
+                onClick={() => setAccounts(false)}
+              >
+                Queue
+              </button>
+              <button
+                type="button"
+                aria-pressed={accounts}
+                onClick={() => setAccounts(true)}
+              >
+                Users
+              </button>
+            </nav>
+          )}
           <span>{user.name}</span>
           <button
             type="button"
             onClick={async () => {
               try {
                 await api("/auth/logout", "POST");
+                setAccounts(false);
                 setUser(null);
               } catch (e) {
                 setError((e as Error).message);
@@ -72,7 +93,11 @@ function App() {
           </button>
         </header>
         {error && <p role="alert">{error}</p>}
-        <Desk admin={user.role === "ADMIN"} />
+        {accounts && user.role === "ADMIN" ? (
+          <Accounts />
+        ) : (
+          <Desk admin={user.role === "ADMIN"} />
+        )}
       </>
     );
   return (
