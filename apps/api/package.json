@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "test": "vitest run src",
-    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
     "build": "tsc",
     "start": "node dist/server.js"
   },

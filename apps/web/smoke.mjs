@@ -4,7 +4,7 @@ import { createServer } from "vite";
 process.env.NODE_ENV = "test";
 process.env.APP_ORIGIN = "http://127.0.0.1:55173";
 const { app } = await import("../api/dist/app.js");
-const { db } = await import("../api/dist/db.js");
+const { db } = await import("../api/dist/db/client.js");
 const api = app.listen(53000, "127.0.0.1");
 const web = await createServer({
   root: process.cwd(),

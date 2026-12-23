@@ -1,18 +1,7 @@
-import { expect, it } from "vitest";
-import request from "supertest";
+import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { app } from "./app.js";
-import { db } from "./db.js";
-const headers = {
-  Origin: process.env.APP_ORIGIN as string,
-  "X-VisionRoot": "web",
-};
-const account = () => ({
-  email: `${randomUUID()}@example.org`,
-  password: randomUUID(),
-  name: "Avery",
-});
-const http = request(app);
+import { db } from "../../src/db/client.js";
+import { account, actor, base, payload, headers, http } from "../helpers.js";
 it("reports health without configuration", async () => {
   expect((await http.get("/api/health").expect(200)).body).toEqual({
     status: "ok",
@@ -57,50 +46,6 @@ it("validates identity, blocks injection and revokes sessions", async () => {
   });
   await me(expired).expect(401);
 }, 15000);
-import { canMove } from "./policy.js";
-import { Status } from "@prisma/client";
-for (const from of Object.values(Status))
-  for (const to of Object.values(Status)) {
-    it(`${from} to ${to} across all roles`, () => {
-      const cancel =
-        ["PENDING", "IN_PROGRESS"].includes(from) && to === "CANCELLED";
-      expect(canMove("USER", false, from, to)).toBe(false);
-      expect(canMove("USER", true, from, to)).toBe(cancel);
-      expect(canMove("ADMIN", false, from, to)).toBe(
-        cancel ||
-          (from === "PENDING" && to === "IN_PROGRESS") ||
-          (from === "IN_PROGRESS" && to === "RESOLVED"),
-      );
-    });
-  }
-async function actor(admin = false) {
-  const a = account();
-  const { body } = await http
-    .post("/api/auth/register")
-    .set(headers)
-    .send(a)
-    .expect(201);
-  if (admin)
-    await db.user.update({ where: { id: body.id }, data: { role: "ADMIN" } });
-  const { name, ...credentials } = a;
-  const result = await http
-    .post("/api/auth/login")
-    .set(headers)
-    .send(credentials)
-    .expect(200);
-  return {
-    credentials,
-    id: body.id,
-    h: { ...headers, Cookie: result.headers["set-cookie"][0].split(";")[0] },
-  };
-}
-const payload = {
-  title: "Broken monitor",
-  description: "Vertical lines",
-  category: "Technical",
-  priority: "HIGH",
-};
-const base = "/api/requests";
 it("scopes reads, validates writes and serializes edits against cancellation", async () => {
   const a = await actor(),
     b = await actor();
