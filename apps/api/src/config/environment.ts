@@ -29,3 +29,7 @@ if (
 )
   throw Error("Set APP_ORIGIN to an exact HTTP or HTTPS origin");
 export { connectionString, origin };
+
+export const port = Number(process.env.API_PORT ?? 3000);
+if (!Number.isInteger(port) || port < 1 || port > 65535)
+  throw Error("Invalid API_PORT");

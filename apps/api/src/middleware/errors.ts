@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 export const errors: ErrorRequestHandler = (error, _req, res, _next) => {
   let e = error;
+  if (e instanceof URIError && "status" in e && e.status === 400)
+    e = new Problem(400, "Malformed request path");
   if (e instanceof ZodError)
     e = new Problem(
       400,
