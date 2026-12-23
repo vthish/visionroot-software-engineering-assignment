@@ -1,3 +1,4 @@
+import { PasswordField } from "./PasswordField";
 import { Accounts } from "./Accounts";
 import { Desk } from "./Desk";
 import { useState, useEffect, type FormEvent } from "react";
@@ -33,6 +34,13 @@ function App() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    const fields = new FormData(form);
+    if (register && fields.get("confirm") !== fields.get("password")) {
+      setError("Passwords do not match.");
+      form.querySelector<HTMLInputElement>("#confirm")?.focus();
+      return;
+    }
+    fields.delete("confirm");
     setBusy(true);
     setError("");
     setNotice("");
@@ -40,7 +48,7 @@ function App() {
       const profile = await api<User>(
         register ? "/auth/register" : "/auth/login",
         "POST",
-        Object.fromEntries(new FormData(form)),
+        Object.fromEntries(fields),
       );
       if (register) {
         form.reset();
@@ -153,18 +161,8 @@ function App() {
             autoComplete="email"
           />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            name="password"
-            required
-            minLength={15}
-            maxLength={128}
-            autoComplete={register ? "new-password" : "current-password"}
-          />
-          {register && <span>Use 15 to 128 characters.</span>}
-        </label>
+        <PasswordField register={register} />
+        {register && <PasswordField register confirm />}
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>
           {busy ? "Please wait..." : register ? "Create account" : "Sign in"}
@@ -172,6 +170,7 @@ function App() {
         </button>
         <button
           type="button"
+          disabled={busy}
           onClick={() => {
             setRegister(!register);
             setError("");

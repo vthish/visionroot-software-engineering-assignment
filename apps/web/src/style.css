@@ -531,3 +531,31 @@ main > div:first-child > div > h1:before {
     }
   }
 }
+
+.secret {
+  display: grid;
+  gap: 6px;
+}
+.secret-input {
+  position: relative;
+}
+.secret-input input {
+  padding-right: 50px;
+  font-size: 14px;
+}
+.secret-input input::-ms-reveal {
+  display: none;
+}
+.secret-input button {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42px;
+  height: 40px;
+  padding: 0;
+}
+#password-help {
+  font-size: 13px;
+  color: #606d84;
+}
