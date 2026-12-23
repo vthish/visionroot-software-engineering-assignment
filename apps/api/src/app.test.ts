@@ -143,3 +143,60 @@ it("scopes reads, validates writes and serializes edits against cancellation", a
   await edit(a, 4).expect(409);
   await cancel(a, 4).expect(409);
 }, 15000);
+it("protects administration, searches across fields, orders ties and revokes access", async () => {
+  const a = await actor(),
+    admin = await actor(true);
+  const users = "/api/users";
+  const toggle = (id: string, active: boolean, h = admin.h) =>
+    http.patch(`${users}/${id}/active`).set(h).send({ active });
+  await http.get(users).set(a.h).expect(403);
+  await toggle(a.id, false, a.h).expect(403);
+  await toggle(admin.id, false).expect(403);
+  const people = await http.get(users).set(admin.h).expect(200);
+  expect(people.body.items[0].passwordHash).toBeUndefined();
+  const search = randomUUID();
+  const createdAt = new Date();
+  await db.serviceRequest.createMany({
+    data: [{ title: search }, { description: search }].map((item) => ({
+      ...payload,
+      ...item,
+      ownerId: a.id,
+      createdAt,
+      priority: "HIGH" as const,
+      category: "Technical" as const,
+    })),
+  });
+  const list = (page: number) =>
+    http
+      .get(base)
+      .set(admin.h)
+      .query({
+        search,
+        status: "PENDING",
+        priority: "HIGH",
+        category: "Technical",
+        page,
+        limit: 1,
+      });
+  const first = (await list(1)).body;
+  expect(first.total).toBe(2);
+  const id = first.items[0].id;
+  expect((await list(2)).body.items[0].id).not.toBe(id);
+  expect((await list(1)).body.items[0].id).toBe(id);
+  expect((await list(3)).body.items).toEqual([]);
+  for (const q of [{ limit: 101 }, { sort: "passwordHash" }, { page: 0 }])
+    await http.get(base).set(a.h).query(q).expect(400);
+  const change = (status: string, v: number) =>
+    http
+      .patch(`${base}/${id}/status`)
+      .set(admin.h)
+      .set("If-Match", String(v))
+      .send({ status });
+  await change("RESOLVED", 1).expect(409);
+  await change("IN_PROGRESS", 1).expect(200);
+  await change("RESOLVED", 2).expect(200);
+  await toggle(a.id, false).expect(200);
+  await http.get(base).set(a.h).expect(401);
+  await toggle(a.id, true).expect(200);
+  await http.get(base).set(a.h).expect(401);
+}, 15000);

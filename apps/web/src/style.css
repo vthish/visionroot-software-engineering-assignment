@@ -67,3 +67,9 @@ header{padding:12px;gap:4px}header span{display:none}
 footer button{padding:7px}footer span{width:100%}
 dialog{padding:16px}
 }
+nav{display:flex;gap:4px;margin-right:auto}
+[aria-pressed=true]{background:#eeedff;color:#4134c4}
+.account{display:grid;grid-template-columns:1fr 100px 120px;align-items:center;gap:12px;padding:15px 22px;overflow-wrap:anywhere}
+.account+.account{border-top:1px solid var(--line)}
+main>[role=status]{margin-bottom:12px}
+@media(max-width:760px){header{flex-wrap:wrap}nav{order:3;width:100%}nav button{flex:1}.account{grid-template-columns:1fr auto}.account div{grid-column:1/-1}}

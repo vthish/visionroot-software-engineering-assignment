@@ -42,7 +42,7 @@ function options(values: string[]) {
   ));
 }
 function Badge({ value }: { value: string }) {
-  return <span className={"badge " + value}>{pretty(value)}</span>;
+  return <span className={`badge ${value}`}>{pretty(value)}</span>;
 }
 export function Desk({ admin }: { admin: boolean }) {
   const [page, setPage] = useState(1);
@@ -71,7 +71,7 @@ export function Desk({ admin }: { admin: boolean }) {
       if (value) params.set(key, value);
     const timer = setTimeout(
       () =>
-        api<Page>("/requests?" + params)
+        api<Page>(`/requests?${params}`)
           .then((data) => {
             if (active) {
               if (page > 1 && !data.items.length) setPage(page - 1);
@@ -102,7 +102,7 @@ export function Desk({ admin }: { admin: boolean }) {
   }
   async function details(row: Ticket) {
     try {
-      open("details", await api<Ticket>("/requests/" + row.id));
+      open("details", await api<Ticket>(`/requests/${row.id}`));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -112,7 +112,7 @@ export function Desk({ admin }: { admin: boolean }) {
     setProblem("");
     try {
       const path = ticket
-        ? "/requests/" + ticket.id + (status ? "/status" : "")
+        ? `/requests/${ticket.id}${status ? "/status" : ""}`
         : "/requests";
       await api(path, ticket ? "PATCH" : "POST", data, ticket?.version);
       dialog.current?.close();
@@ -262,7 +262,7 @@ export function Desk({ admin }: { admin: boolean }) {
                   <FileText />
                   <span>
                     {row.title}
-                    <em>{admin ? row.owner.name : "#" + row.id.slice(0, 8)}</em>
+                    <em>{admin ? row.owner.name : `#${row.id.slice(0, 8)}`}</em>
                   </span>
                 </span>
                 <span>{row.category}</span>
@@ -273,7 +273,9 @@ export function Desk({ admin }: { admin: boolean }) {
               </button>
             ))}
             <footer>
-              <span>{result.total} requests</span>
+              <span>
+                {result.total} {result.total === 1 ? "request" : "requests"}
+              </span>
               <button
                 type="button"
                 disabled={page === 1}
@@ -329,6 +331,26 @@ export function Desk({ admin }: { admin: boolean }) {
                 >
                   <Trash2 />
                   Cancel request
+                </button>
+              )}
+              {admin && active && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="primary"
+                  onClick={() =>
+                    save(
+                      {
+                        status:
+                          ticket.status === "PENDING"
+                            ? "IN_PROGRESS"
+                            : "RESOLVED",
+                      },
+                      true,
+                    )
+                  }
+                >
+                  {ticket.status === "PENDING" ? "Start work" : "Resolve"}
                 </button>
               )}
               {!admin && ticket.status === "PENDING" && (
