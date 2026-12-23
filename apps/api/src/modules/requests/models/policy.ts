@@ -11,3 +11,8 @@ export function canMove(role: Role, owner: boolean, from: Status, to: Status) {
     (role === "ADMIN" || (owner && to === "CANCELLED"))
   );
 }
+import type { User } from "@prisma/client";
+export type Actor = Pick<User, "id" | "role">;
+export function visibility(actor: Actor) {
+  return actor.role === "ADMIN" ? {} : { ownerId: actor.id };
+}

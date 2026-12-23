@@ -1,10 +1,3 @@
-export type User = {
-  id: string;
-  name: string;
-  email: string;
-  role: "ADMIN" | "USER";
-  active: boolean;
-};
 export async function api<T>(
   path: string,
   method = "GET",

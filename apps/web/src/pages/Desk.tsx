@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useRef, type FormEvent } from "react";
 import {
   Plus,
   Search,
@@ -10,52 +10,31 @@ import {
   Trash2,
   FileText,
 } from "lucide-react";
-import { api, type User } from "./api";
-type Ticket = {
-  id: string;
-  version: number;
-  title: string;
-  description: string;
-  status: string;
-  priority: string;
-  category: string;
-  owner: User;
-  createdAt: string;
-};
-type Page = { items: Ticket[]; total: number; totalPages: number };
-const categories = ["Technical", "Account", "Billing", "Other"];
-const priorities = ["LOW", "MEDIUM", "HIGH"];
-const statuses = ["PENDING", "IN_PROGRESS", "RESOLVED", "CANCELLED"];
-const pretty = (value: string) =>
-  value[0].toUpperCase() + value.slice(1).toLowerCase().replace("_", " ");
-const date = (s: string) =>
-  new Date(s).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-function options(values: string[]) {
-  return values.map((v) => (
-    <option key={v} value={v}>
-      {pretty(v)}
-    </option>
-  ));
-}
-function Badge({ value }: { value: string }) {
-  return <span className={`badge ${value}`}>{pretty(value)}</span>;
-}
+import {
+  categories,
+  priorities,
+  statuses,
+  pretty,
+  date,
+  options,
+  Badge,
+} from "../features/requests/presentation";
+import { useRequests } from "../features/requests/useRequests";
+import { readRequest, writeRequest, type Change } from "../api/requests";
+import type { Ticket } from "../types";
 export function Desk({ admin }: { admin: boolean }) {
-  const [page, setPage] = useState(1);
-  const [criteria, setCriteria] = useState({
-    search: "",
-    status: "",
-    priority: "",
-    category: "",
-    order: "desc",
-  });
-  const [result, setResult] = useState<Page>();
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const {
+    page,
+    setPage,
+    criteria,
+    setCriteria,
+    result,
+    error,
+    setError,
+    notice,
+    setNotice,
+    filter,
+  } = useRequests();
   const [mode, setMode] = useState("");
   const [ticket, setTicket] = useState<Ticket>();
 
@@ -69,37 +48,7 @@ export function Desk({ admin }: { admin: boolean }) {
     }
   }
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    let active = true;
-    setResult(undefined);
-    setError("");
-    const params = new URLSearchParams({ page: String(page) });
-    for (const [key, value] of Object.entries(criteria))
-      if (value) params.set(key, value);
-    const timer = setTimeout(
-      () =>
-        api<Page>(`/requests?${params}`)
-          .then((data) => {
-            if (active) {
-              if (page > 1 && !data.items.length) setPage(page - 1);
-              else setResult(data);
-            }
-          })
-          .catch((e) => {
-            if (active) setError(e.message);
-          }),
-      200,
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [criteria, page]);
-  function filter(key: string, value: string) {
-    setPage(1);
-    setNotice("");
-    setCriteria({ ...criteria, [key]: value });
-  }
+
   function open(view: string, row?: Ticket) {
     setProblem("");
     setNotice("");
@@ -109,19 +58,16 @@ export function Desk({ admin }: { admin: boolean }) {
   }
   async function details(row: Ticket) {
     try {
-      open("details", await api<Ticket>(`/requests/${row.id}`));
+      open("details", await readRequest(row.id));
     } catch (e) {
       setError((e as Error).message);
     }
   }
-  async function save(data: object, status = false) {
+  async function save(data: Change) {
     setBusy(true);
     setProblem("");
     try {
-      const path = ticket
-        ? `/requests/${ticket.id}${status ? "/status" : ""}`
-        : "/requests";
-      await api(path, ticket ? "PATCH" : "POST", data, ticket?.version);
+      await writeRequest(ticket, data);
       dialog.current?.close();
       setNotice(ticket ? "Request updated." : "Request submitted.");
       setCriteria((c) => ({ ...c }));
@@ -138,7 +84,12 @@ export function Desk({ admin }: { admin: boolean }) {
       setProblem("Enter a title and description.");
       return;
     }
-    void save(data);
+    void save({
+      title: String(data.title),
+      description: String(data.description),
+      priority: String(data.priority),
+      category: String(data.category),
+    });
   }
   const active = ticket && ["PENDING", "IN_PROGRESS"].includes(ticket.status);
   return (
@@ -343,7 +294,7 @@ export function Desk({ admin }: { admin: boolean }) {
                   disabled={busy}
                   onClick={() => {
                     if (confirm("Cancel this request permanently?"))
-                      void save({ status: "CANCELLED" }, true);
+                      void save({ status: "CANCELLED" });
                   }}
                 >
                   <Trash2 />
@@ -356,15 +307,12 @@ export function Desk({ admin }: { admin: boolean }) {
                   disabled={busy}
                   className="primary"
                   onClick={() =>
-                    save(
-                      {
-                        status:
-                          ticket.status === "PENDING"
-                            ? "IN_PROGRESS"
-                            : "RESOLVED",
-                      },
-                      true,
-                    )
+                    save({
+                      status:
+                        ticket.status === "PENDING"
+                          ? "IN_PROGRESS"
+                          : "RESOLVED",
+                    })
                   }
                 >
                   {ticket.status === "PENDING" ? "Start work" : "Resolve"}

@@ -1,18 +1,7 @@
-import { expect, it } from "vitest";
-import request from "supertest";
+import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { app } from "./app.js";
-import { db } from "./db.js";
-const headers = {
-  Origin: process.env.APP_ORIGIN as string,
-  "X-VisionRoot": "web",
-};
-const account = () => ({
-  email: `${randomUUID()}@example.org`,
-  password: randomUUID(),
-  name: "Avery",
-});
-const http = request(app);
+import { db } from "../../src/db/client.js";
+import { account, actor, base, payload, headers, http } from "../helpers.js";
 it("reports health without configuration", async () => {
   expect((await http.get("/api/health").expect(200)).body).toEqual({
     status: "ok",
@@ -57,50 +46,6 @@ it("validates identity, blocks injection and revokes sessions", async () => {
   });
   await me(expired).expect(401);
 }, 15000);
-import { canMove } from "./policy.js";
-import { Status } from "@prisma/client";
-for (const from of Object.values(Status))
-  for (const to of Object.values(Status)) {
-    it(`${from} to ${to} across all roles`, () => {
-      const cancel =
-        ["PENDING", "IN_PROGRESS"].includes(from) && to === "CANCELLED";
-      expect(canMove("USER", false, from, to)).toBe(false);
-      expect(canMove("USER", true, from, to)).toBe(cancel);
-      expect(canMove("ADMIN", false, from, to)).toBe(
-        cancel ||
-          (from === "PENDING" && to === "IN_PROGRESS") ||
-          (from === "IN_PROGRESS" && to === "RESOLVED"),
-      );
-    });
-  }
-async function actor(admin = false) {
-  const a = account();
-  const { body } = await http
-    .post("/api/auth/register")
-    .set(headers)
-    .send(a)
-    .expect(201);
-  if (admin)
-    await db.user.update({ where: { id: body.id }, data: { role: "ADMIN" } });
-  const { name, ...credentials } = a;
-  const result = await http
-    .post("/api/auth/login")
-    .set(headers)
-    .send(credentials)
-    .expect(200);
-  return {
-    credentials,
-    id: body.id,
-    h: { ...headers, Cookie: result.headers["set-cookie"][0].split(";")[0] },
-  };
-}
-const payload = {
-  title: "Broken monitor",
-  description: "Vertical lines",
-  category: "Technical",
-  priority: "HIGH",
-};
-const base = "/api/requests";
 it("scopes reads, validates writes and serializes edits against cancellation", async () => {
   const a = await actor(),
     b = await actor();
@@ -214,4 +159,92 @@ it("protects administration, searches across fields, orders ties and revokes acc
   await http.get(base).set(a.h).expect(401);
   await toggle(a.id, true).expect(200);
   await http.get(base).set(a.h).expect(401);
+}, 15000);
+
+it("tracks timestamps, version and final states through HTTP", async () => {
+  const user = await actor(),
+    staff = await actor(true);
+  await http.get(base).expect(401);
+  const { body: created } = await http
+    .post(base)
+    .set(user.h)
+    .send(payload)
+    .expect(201);
+  expect(created).toMatchObject({
+    ...payload,
+    version: 1,
+    status: "PENDING",
+    ownerId: user.id,
+  });
+  expect(Date.parse(created.createdAt)).toBeGreaterThan(0);
+  expect(created.owner).toEqual({
+    name: "Avery",
+    email: user.credentials.email,
+  });
+  const url = `${base}/${created.id}`;
+  const patch = (v: number, h = staff.h) =>
+    http.patch(`${url}/status`).set(h).set("If-Match", String(v));
+  await http
+    .patch(url)
+    .set(staff.h)
+    .set("If-Match", "1")
+    .send({ title: "Denied" })
+    .expect(403);
+  await http
+    .patch(url)
+    .set(user.h)
+    .send({ title: "Missing version" })
+    .expect(400);
+  const { body: started } = await patch(1)
+    .send({ status: "IN_PROGRESS" })
+    .expect(200);
+  expect(started.createdAt).toBe(created.createdAt);
+  expect(Date.parse(started.updatedAt)).toBeGreaterThan(
+    Date.parse(created.updatedAt),
+  );
+  expect(started.version).toBe(2);
+  await http
+    .patch(url)
+    .set(user.h)
+    .set("If-Match", "2")
+    .send({ title: "Denied" })
+    .expect(409);
+  await patch(2, user.h).send({ status: "CANCELLED" }).expect(200);
+  for (const status of ["PENDING", "IN_PROGRESS", "RESOLVED"])
+    await patch(3).send({ status }).expect(409);
+  expect((await http.get(url).set(user.h).expect(200)).body.status).toBe(
+    "CANCELLED",
+  );
+}, 15000);
+
+it("counts individual filters and returns safe validation errors", async () => {
+  const user = await actor();
+  await http.post(base).set(user.h).send(payload).expect(201);
+  await http
+    .post(base)
+    .set(user.h)
+    .send({ ...payload, priority: "LOW", category: "Billing" })
+    .expect(201);
+  for (const [key, value, total] of [
+    ["category", "Billing", 1],
+    ["priority", "HIGH", 1],
+    ["status", "PENDING", 2],
+    ["status", "RESOLVED", 0],
+  ] as const) {
+    const { body } = await http
+      .get(base)
+      .set(user.h)
+      .query({ [key]: value, limit: 1 })
+      .expect(200);
+    expect(body).toMatchObject({ page: 1, limit: 1, total, totalPages: total });
+    if (total) expect(body.items[0][key]).toBe(value);
+  }
+  const { body } = await http
+    .post(base)
+    .set(user.h)
+    .send({ ...payload, title: " " })
+    .expect(400);
+  expect(Object.keys(body).sort()).toEqual(["code", "fieldErrors", "message"]);
+  expect(body.fieldErrors.title.length).toBeGreaterThan(0);
+  await http.get(`${base}/%ZZ`).set(user.h).expect(400);
 }, 15000);

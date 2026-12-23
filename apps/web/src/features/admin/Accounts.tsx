@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, type User } from "./api";
+import { listUsers, changeAccess } from "../../api/users";
+import type { User, Page } from "../../types";
 export function Accounts() {
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ items: User[]; totalPages: number }>();
+  const [data, setData] = useState<Page<User>>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -10,7 +11,7 @@ export function Accounts() {
     let live = true;
     setData(undefined);
     setError("");
-    api<typeof data>(`/users?page=${page}`)
+    listUsers(page)
       .then((v) => {
         if (live) setData(v);
       })
@@ -30,9 +31,7 @@ export function Accounts() {
     setError("");
     setNotice("");
     try {
-      const changed = await api<User>(`/users/${user.id}/active`, "PATCH", {
-        active: !user.active,
-      });
+      const changed = await changeAccess(user);
       setData(
         (old) =>
           old && {
