@@ -1,3 +1,4 @@
+import { Desk } from "./Desk";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Layers3, ArrowRight, LogOut } from "lucide-react";
@@ -71,9 +72,7 @@ function App() {
           </button>
         </header>
         {error && <p role="alert">{error}</p>}
-        <main>
-          <h1>{user.role === "ADMIN" ? "Service queue" : "My requests"}</h1>
-        </main>
+        <Desk admin={user.role === "ADMIN"} />
       </>
     );
   return (
