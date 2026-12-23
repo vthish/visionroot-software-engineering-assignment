@@ -1,15 +1,150 @@
+import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { Layers3, ArrowRight, LogOut } from "lucide-react";
+import "@fontsource-variable/inter";
 import "./style.css";
-const root = createRoot(document.getElementById("root") as HTMLElement);
-root.render(<main>Connecting to VisionRoot...</main>);
-fetch("/api/health")
-  .then((r) => r.json())
-  .then((data) => {
-    if (data.status !== "ok") throw Error();
-    root.render(<main>VisionRoot is online</main>);
-  })
-  .catch(() =>
-    root.render(
-      <main role="alert">Service unavailable. Please refresh to retry.</main>,
-    ),
+import { api, type User } from "./api";
+function App() {
+  const [user, setUser] = useState<User | null>();
+  const [register, setRegister] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    api<User>("/auth/me")
+      .then(setUser)
+      .catch((e) => {
+        if (e.code !== 401) setError(e.message);
+        setUser(null);
+      });
+  }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const profile = await api<User>(
+        register ? "/auth/register" : "/auth/login",
+        "POST",
+        Object.fromEntries(new FormData(form)),
+      );
+      if (register) {
+        form.reset();
+        setRegister(false);
+        setNotice("Account created. Sign in to continue.");
+      } else setUser(profile);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const logo = (
+    <strong className="logo">
+      <Layers3 aria-hidden />
+      VisionRoot
+    </strong>
   );
+  if (user === undefined)
+    return <main role="status">Opening service desk...</main>;
+  if (user)
+    return (
+      <>
+        <header>
+          {logo}
+          <span>{user.name}</span>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await api("/auth/logout", "POST");
+                setUser(null);
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            <LogOut />
+            Sign out
+          </button>
+        </header>
+        {error && <p role="alert">{error}</p>}
+        <main>
+          <h1>{user.role === "ADMIN" ? "Service queue" : "My requests"}</h1>
+        </main>
+      </>
+    );
+  return (
+    <main className="auth">
+      <aside>
+        {logo}
+        <div>
+          <small>SERVICE DESK</small>
+          <h1>
+            Every request.
+            <br />
+            One clear view.
+          </h1>
+          <p>
+            From first report to resolution, follow your requests in one place.
+          </p>
+        </div>
+      </aside>
+      <form onSubmit={submit} key={String(register)}>
+        <h1>{register ? "Create account" : "Welcome back"}</h1>
+        <p>
+          {register
+            ? "Join the VisionRoot service desk."
+            : "Sign in to your service desk."}
+        </p>
+        {notice && <p role="status">{notice}</p>}
+        {register && (
+          <label>
+            Full name
+            <input name="name" autoComplete="name" required maxLength={80} />
+          </label>
+        )}
+        <label>
+          Email address
+          <input
+            type="email"
+            name="email"
+            required
+            maxLength={254}
+            autoComplete="email"
+          />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            name="password"
+            required
+            minLength={15}
+            maxLength={128}
+            autoComplete={register ? "new-password" : "current-password"}
+          />
+          {register && <span>Use 15 to 128 characters.</span>}
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? "Please wait..." : register ? "Create account" : "Sign in"}
+          <ArrowRight />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setRegister(!register);
+            setError("");
+            setNotice("");
+          }}
+        >
+          {register ? "Back to sign in" : "Create an account"}
+        </button>
+      </form>
+    </main>
+  );
+}
+createRoot(document.getElementById("root") as HTMLElement).render(<App />);

@@ -1,2 +1,30 @@
 @import "tailwindcss";
-main {padding:10vw;font:600 24px system-ui;color:#153944}
+:root{font:15px/1.5 'Inter Variable',sans-serif;color:#19263e;background:#f6f8fc;--accent:#5146db;--line:#dfe4ee}
+button,input,textarea,select{font:inherit;border-radius:9px;padding:10px 14px}
+input,select,textarea{width:100%;border:1px solid #cbd3e0;background:white;font-weight:400}
+button,.logo,header{display:flex;align-items:center;gap:9px}
+button{cursor:pointer;font-size:14px;font-weight:600;justify-content:center;color:#47536b;transition:background .16s}
+button:hover{background:#edeefe;color:#4338ca}
+button:disabled{opacity:.6;cursor:wait}
+.primary,.primary:hover{color:white;background:var(--accent);box-shadow:0 2px 5px #37309322}
+.primary:hover{background:#4134c4}
+svg{width:18px;height:18px;flex:none}
+:focus-visible{outline:3px solid #887cff;outline-offset:3px}
+header{background:white;padding:16px 6%;border-bottom:1px solid var(--line)}
+.logo{font-size:21px;letter-spacing:-1px;margin-right:auto}
+.logo svg{width:35px;height:35px;padding:6px;background:var(--accent);color:white;border-radius:10px}
+h1{font-size:clamp(26px,3vw,34px);font-weight:700;letter-spacing:-.045em;line-height:1.2}
+p,label span{color:#606d84}
+[role=alert]{background:#fff1ed;padding:12px;color:#ac2920;border-radius:10px}
+[role=status]{color:#096855}
+main{max-width:1160px;margin:auto;padding:42px 24px}
+.auth{display:grid;grid-template-columns:1fr 1fr;min-height:100dvh;background:white;max-width:none;padding:0}
+.auth aside{padding:9%;color:white;background:radial-gradient(ellipse at 100% 120%,#7772ff,transparent 54%),repeating-radial-gradient(ellipse at 120% 110%,transparent 0 26px,#ffffff0d 27px 28px),#171d42}
+.auth aside div{margin-top:25%}
+.auth aside h1{font-size:clamp(38px,5vw,78px);margin:18px 0;line-height:1.06}
+.auth aside p{color:#ccd3f5;max-width:380px;font-size:18px}
+small{letter-spacing:.16em;font-weight:600}
+.auth form{margin:auto;width:min(82%,388px);display:grid;gap:18px;padding:40px 0}
+label{display:grid;gap:6px;font-weight:550;font-size:14px}
+label span{font-weight:400;font-size:13px}
+@media(max-width:760px){.auth{display:block}.auth aside div{display:none}.auth aside{padding:24px}.auth form{padding-top:12vh}}
