@@ -1,3 +1,4 @@
+import { requests } from "./requests.js";
 import express, { type ErrorRequestHandler } from "express";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
@@ -20,6 +21,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "64kb" }));
 app.use("/api/auth", auth);
 app.use("/api", protect);
+app.use("/api/requests", requests);
 app.use(() => {
   throw new Problem(404, "Not found");
 });

@@ -57,3 +57,89 @@ it("validates identity, blocks injection and revokes sessions", async () => {
   });
   await me(expired).expect(401);
 }, 15000);
+import { canMove } from "./policy.js";
+import { Status } from "@prisma/client";
+for (const from of Object.values(Status))
+  for (const to of Object.values(Status)) {
+    it(`${from} to ${to} across all roles`, () => {
+      const cancel =
+        ["PENDING", "IN_PROGRESS"].includes(from) && to === "CANCELLED";
+      expect(canMove("USER", false, from, to)).toBe(false);
+      expect(canMove("USER", true, from, to)).toBe(cancel);
+      expect(canMove("ADMIN", false, from, to)).toBe(
+        cancel ||
+          (from === "PENDING" && to === "IN_PROGRESS") ||
+          (from === "IN_PROGRESS" && to === "RESOLVED"),
+      );
+    });
+  }
+async function actor(admin = false) {
+  const a = account();
+  const { body } = await http
+    .post("/api/auth/register")
+    .set(headers)
+    .send(a)
+    .expect(201);
+  if (admin)
+    await db.user.update({ where: { id: body.id }, data: { role: "ADMIN" } });
+  const { name, ...credentials } = a;
+  const result = await http
+    .post("/api/auth/login")
+    .set(headers)
+    .send(credentials)
+    .expect(200);
+  return {
+    id: body.id,
+    h: { ...headers, Cookie: result.headers["set-cookie"][0].split(";")[0] },
+  };
+}
+const payload = {
+  title: "Broken monitor",
+  description: "Vertical lines",
+  category: "Technical",
+  priority: "HIGH",
+};
+const base = "/api/requests";
+it("scopes reads, validates writes and serializes edits against cancellation", async () => {
+  const a = await actor(),
+    b = await actor();
+  const create = (extra: object) =>
+    http
+      .post(base)
+      .set(a.h)
+      .send({ ...payload, ...extra });
+  for (const extra of [
+    { ownerId: b.id },
+    { title: "  " },
+    { status: "RESOLVED" },
+    { priority: "URGENT" },
+    { createdAt: new Date() },
+  ])
+    await create(extra).expect(400);
+  const url = `${base}/${(await create({}).expect(201)).body.id}`;
+  await http.get(`${base}/bad`).set(a.h).expect(400);
+  await http.get(`${base}/${randomUUID()}`).set(a.h).expect(404);
+  await http.get(url).set(b.h).expect(404);
+  expect((await http.get(base).set(b.h)).body.total).toBe(0);
+  const edit = (actor: typeof a, v = 1) =>
+    http
+      .patch(url)
+      .set(actor.h)
+      .set("If-Match", String(v))
+      .send({ title: "Changed" });
+  const cancel = (actor: typeof a, v = 1) =>
+    http
+      .patch(`${url}/status`)
+      .set(actor.h)
+      .set("If-Match", String(v))
+      .send({ status: "CANCELLED" });
+  await edit(b).expect(404);
+  await cancel(b).expect(404);
+  await edit(a).expect(200);
+  await edit(a).expect(409);
+  const race = await Promise.all([edit(a, 2), cancel(a, 2)]);
+  expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+  if (race[0].status === 200) await cancel(a, 3).expect(200);
+  await edit(a, 4).expect(409);
+  await cancel(a, 4).expect(409);
+}, 15000);
