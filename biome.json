@@ -1,0 +1,1 @@
+{"files":{"includes":["apps/**/*.ts","apps/**/*.tsx","apps/**/*.mjs","apps/**/*.css","!!**/dist","!!**/node_modules"]},"formatter":{"indentStyle":"space"},"overrides":[{"includes":["**/*.css"],"linter":{"enabled":false}}]}
