@@ -74,7 +74,7 @@ pnpm verify
 pnpm --filter web exec node smoke.mjs
 ```
 
-The first command runs Biome lint, strict TypeScript checks, Vitest with Supertest, and both builds. Individual scripts are `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Tests cover the transition matrix, concurrent edits, visibility, query boundaries, role injection, cookies, deactivation and replay. The second command uses the built API and Playwright with Microsoft Edge. For installed Google Chrome set `$env:BROWSER_CHANNEL='chrome'`. Screenshots remain under the ignored .local directory. The browser test starts its own servers on ports 53000 and 55173. It checks password visibility, customer and administrator workflows, and responsive layouts from 360 to 1920 pixels wide.
+The first command runs Biome lint, strict TypeScript checks, Vitest with Supertest, and both builds. Individual scripts are `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Tests cover the transition matrix, concurrent edits, visibility, query boundaries, role injection, cookies, deactivation and replay. The second command uses the built API and Playwright with Microsoft Edge. For installed Google Chrome set `$env:BROWSER_CHANNEL='chrome'`. Screenshots remain under the ignored .local directory. The browser test uses an OS-assigned API port and web port 15173. If the web port is busy or reserved, set an available port with `$env:QA_WEB_PORT=15174` before running the test. It checks password visibility, customer and administrator workflows, and responsive layouts from 360 to 1920 pixels wide.
 
 ## Architecture
 

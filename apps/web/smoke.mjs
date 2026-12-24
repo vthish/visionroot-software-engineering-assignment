@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 process.env.NODE_ENV = "test";
-process.env.APP_ORIGIN = "http://127.0.0.1:55173";
+const webPort = Number(process.env.QA_WEB_PORT ?? 15173);
+process.env.APP_ORIGIN = `http://127.0.0.1:${webPort}`;
 const { app } = await import("../api/dist/app.js");
 const { db } = await import("../api/dist/db/client.js");
-const api = app.listen(53000, "127.0.0.1");
+const api = app.listen(0, "127.0.0.1");
+await once(api, "listening");
 const web = await createServer({
   root: process.cwd(),
   cacheDir: "../../.local/vite-qa",
-  server: { port: 55173, proxy: { "/api": "http://127.0.0.1:53000" } },
+  server: {
+    port: webPort,
+    proxy: { "/api": `http://127.0.0.1:${api.address().port}` },
+  },
 });
 await web.listen();
 const browser = await chromium.launch({
@@ -141,11 +147,22 @@ try {
   await fill("Confirm password", pass);
   await click("Create account");
   await page.getByText(/Account created/).waitFor();
+  // Hold only the first real list request until the loading state has been observed.
+  const loading = Promise.withResolvers();
+  await page.route(
+    "**/api/requests?*",
+    async (route) => {
+      await loading.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await fill("Email address", email);
   await fill("Password", pass);
   await click("Sign in");
   await page.getByText("My requests").first().waitFor();
   await page.getByText("Loading requests...").waitFor();
+  loading.resolve();
   await page.getByText("No requests found").waitFor();
   await layouts("empty");
   await page.setViewportSize({ width: 360, height: 800 });
